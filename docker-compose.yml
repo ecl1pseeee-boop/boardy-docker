@@ -1,0 +1,74 @@
+services:
+  nginx:
+    build:
+      context: ./nginx
+    container_name: nginx_proxy
+    ports:
+      - "80:80" # PHP
+      - "8000:8000" # FastAPI
+    volumes:
+      - ./php-app/src:/var/www/boardy:ro
+    depends_on:
+      - db
+      - fastapi_app
+      - php_app
+    networks:
+      - boardy_network
+
+  db:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - db_data:/var/lib/mysql
+    networks:
+      - boardy_network
+
+  fastapi_app:
+    build: ./fast-api
+    container_name: fastapi_service
+    environment:
+      DB_HOST: db
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+    volumes:
+      - ./fast-api:/app
+    depends_on:
+      - db
+    networks:
+      - boardy_network
+
+  php_app:
+    build:
+      context: ./php-app
+    container_name: php_service
+    restart: always
+    environment:
+      DB_HOST: db
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+    volumes:
+      - ./php-app/src:/var/www/boardy
+    depends_on:
+      - db
+    networks:
+      - boardy_network
+
+
+networks:
+  boardy_network:
+    driver: bridge
+
+
+volumes:
+  db_data:
